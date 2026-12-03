@@ -151,6 +151,8 @@ describe("the news watch's Jobs and answers", () => {
     expect(job.allowedTools).toEqual([...WEB_ALLOWED_TOOLS])
     expect(job.prompt).toContain('`proxy: "basic"`')
     expect(job.prompt).toContain("refuses both did not open: do not keep it")
+    expect(job.prompt).toContain("never search for a replacement page")
+    expect(job.prompt).not.toContain("Never guess a page's address")
     expect(job.maxTurns).toBe(NEWS_REVIEW_MAX_TURNS)
   })
 

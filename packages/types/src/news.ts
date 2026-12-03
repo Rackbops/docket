@@ -617,7 +617,7 @@ export function newsReviewJob(
       'availability worded another way ("preorder" and "available for preorder", ' +
       '"Dec 12" and "December 12").',
     "Give a verdict for every item by its number: `keep` true or false, and why in a few words.",
-    ...webReachLines("An item whose page refuses both did not open: do not keep it."),
+    ...webReachLines("An item whose page refuses both did not open: do not keep it.", false),
   ].join("\n")
   return {
     prompt,

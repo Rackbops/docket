@@ -58,15 +58,27 @@ export function firecrawlChecks(): string[] {
  * are research's: WebFetch first, `proxy: "basic"` always (never a disguising proxy or agent),
  * one page of a site at a time, no eBay through any tool; plus: find an address by search or from
  * a page's own links rather than guessing one, and a page that lands somewhere else (a home page,
- * a not-found page) did not open. `failed` is what the run does with a site that refused both.
+ * a not-found page) did not open. `failed` is what the run does with a site that refused both;
+ * `find` false is for a run that checks the pages it was given (the news reviewer), which opens
+ * those addresses only and never searches for another.
  */
-export function webReachLines(failed: string): string[] {
-  return [
+export function webReachLines(failed: string, find = true): string[] {
+  const fetch =
     "Read pages with WebFetch first. When a page refuses WebFetch (a 403, a block, a CAPTCHA " +
-      "or challenge page), read it with `firecrawl_scrape` instead. Always pass " +
-      '`proxy: "basic"` to it; never "stealth", "enhanced" or "auto", and nothing else that ' +
-      "disguises the request. Scrape one page at a time: never several pages of the same site " +
-      "in parallel. Never pass any eBay URL to any tool, Firecrawl included.",
+    "or challenge page), read it with `firecrawl_scrape` instead. Always pass " +
+    '`proxy: "basic"` to it; never "stealth", "enhanced" or "auto", and nothing else that ' +
+    "disguises the request. Scrape one page at a time: never several pages of the same site " +
+    "in parallel. Never pass any eBay URL to any tool, Firecrawl included."
+  // A checker (`find` false: the news reviewer) opens the pages it was given and never searches
+  // for a replacement, so a dead address cannot be swapped for one that happens to agree.
+  if (!find)
+    return [
+      `${fetch} Open only the address you were given; never search for a replacement page. A ` +
+        "page that lands somewhere other than that address (the site's home page, a not-found " +
+        `or sign-in page) did not open. ${failed}`,
+    ]
+  return [
+    fetch,
     "Never guess a page's address: a made-up path is usually a not-found page. Find it by " +
       "searching (web search, or `firecrawl_search`, which you may use as you would web search, " +
       "such as `site:example.com sale`), or from the links on a page that did open. A page " +
