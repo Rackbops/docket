@@ -8,6 +8,9 @@ import {
   SCOUT_MAX_TURNS,
   scoutJob,
   scoutState,
+  WEB_ALLOWED_TOOLS,
+  WEB_DISALLOWED_TOOLS,
+  webReachLines,
 } from "../src/index.js"
 
 /**
@@ -34,7 +37,19 @@ describe("the scout's Job and answer", () => {
     expect(job.prompt).not.toContain("<@123>")
     expect(job.maxTurns).toBe(SCOUT_MAX_TURNS)
     expect(job.maxBudgetUsd).toBe(SCOUT_MAX_BUDGET_USD)
-    expect(job.allowedTools).toEqual(["WebSearch", "WebFetch"])
+    expect(job.allowedTools).toEqual([...WEB_ALLOWED_TOOLS])
+    expect(job.disallowedTools).toEqual(expect.arrayContaining(["Bash", ...WEB_DISALLOWED_TOOLS]))
+  })
+
+  it("reads a refusing shop through Firecrawl's plain fetch, finds addresses rather than guessing them, and names a site that refused both (0.33.0)", () => {
+    const job = scoutJob({ interests: ["big and tall sales"], lens: "general" }, scoutState(null))
+    expect(job.prompt).toContain('`proxy: "basic"`')
+    expect(job.prompt).toContain('never "stealth", "enhanced" or "auto"')
+    expect(job.prompt).toContain("Never pass any eBay URL to any tool")
+    expect(job.prompt).toContain("Never guess a page's address")
+    expect(job.prompt).toContain("did not open")
+    expect(job.prompt).toContain("name that site in shortfall")
+    for (const line of webReachLines("X")) expect(job.prompt).toContain(line.replace(" X", ""))
   })
 
   it("keeps only items with an http(s) URL, at most ten, cleaned; anything else is no answer", () => {

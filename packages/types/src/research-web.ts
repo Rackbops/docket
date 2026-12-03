@@ -50,6 +50,32 @@ export function firecrawlChecks(): string[] {
 }
 
 /**
+ * How a scout or a news watch reaches a page (0.33.0): the same Firecrawl fallback a web research
+ * pass has had since 0.11.0. Until 0.33.0 these runs had WebSearch and WebFetch only, so a shop
+ * that refuses WebFetch (DXL and Cabela's answered 403 to the scout of 2026-12-03, where
+ * `firecrawl_scrape` with `proxy: "basic"` read both) was simply lost, and a run that could not
+ * find a page guessed its address (that scout's guessed Duluth Trading path was a 404). The rules
+ * are research's: WebFetch first, `proxy: "basic"` always (never a disguising proxy or agent),
+ * one page of a site at a time, no eBay through any tool; plus: find an address by search or from
+ * a page's own links rather than guessing one, and a page that lands somewhere else (a home page,
+ * a not-found page) did not open. `failed` is what the run does with a site that refused both.
+ */
+export function webReachLines(failed: string): string[] {
+  return [
+    "Read pages with WebFetch first. When a page refuses WebFetch (a 403, a block, a CAPTCHA " +
+      "or challenge page), read it with `firecrawl_scrape` instead. Always pass " +
+      '`proxy: "basic"` to it; never "stealth", "enhanced" or "auto", and nothing else that ' +
+      "disguises the request. Scrape one page at a time: never several pages of the same site " +
+      "in parallel. Never pass any eBay URL to any tool, Firecrawl included.",
+    "Never guess a page's address: a made-up path is usually a not-found page. Find it by " +
+      "searching (web search, or `firecrawl_search`, which you may use as you would web search, " +
+      "such as `site:example.com sale`), or from the links on a page that did open. A page " +
+      "that lands somewhere other than what you asked for (the site's home page, a not-found " +
+      `or sign-in page) did not open. ${failed}`,
+  ]
+}
+
+/**
  * BoardGameGeek's category rankings (0.11.0): the eight its own subdomains define, each a
  * `familyids[0]` value on its advanced search. The ids were observed on boardgamegeek.com on
  * 2026-10-18, not documented by BGG: a run that finds one wrong falls back to the category's
