@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest"
 import {
   itemKey,
+  MAX_REFUSED,
   MAX_SHOWN,
   parseScout,
   renderScout,
   SCOUT_MAX_BUDGET_USD,
   SCOUT_MAX_TURNS,
+  SCOUT_SCHEMA,
   scoutJob,
   scoutState,
+  WEB_ALLOWED_TOOLS,
+  WEB_DISALLOWED_TOOLS,
+  webReachLines,
 } from "../src/index.js"
 
 /**
@@ -34,7 +39,40 @@ describe("the scout's Job and answer", () => {
     expect(job.prompt).not.toContain("<@123>")
     expect(job.maxTurns).toBe(SCOUT_MAX_TURNS)
     expect(job.maxBudgetUsd).toBe(SCOUT_MAX_BUDGET_USD)
-    expect(job.allowedTools).toEqual(["WebSearch", "WebFetch"])
+    expect(job.allowedTools).toEqual([...WEB_ALLOWED_TOOLS])
+    expect(job.disallowedTools).toEqual(expect.arrayContaining(["Bash", ...WEB_DISALLOWED_TOOLS]))
+  })
+
+  it("reads a refusing shop through Firecrawl's plain fetch, finds addresses rather than guessing them, and names a site that refused both (0.33.0)", () => {
+    const job = scoutJob({ interests: ["big and tall sales"], lens: "general" }, scoutState(null))
+    expect(job.prompt).toContain('`proxy: "basic"`')
+    expect(job.prompt).toContain('never "stealth", "enhanced" or "auto"')
+    expect(job.prompt).toContain("Never pass any eBay URL to any tool")
+    expect(job.prompt).toContain("Never guess a page's address")
+    expect(job.prompt).toContain("did not open")
+    expect(job.prompt).toContain("list it by name in refused")
+    expect(SCOUT_SCHEMA.properties.refused.maxItems).toBe(MAX_REFUSED)
+    for (const line of webReachLines("X")) expect(job.prompt).toContain(line.replace(" X", ""))
+  })
+
+  it("names the sites that refused the run in the DM whatever the item count, cleaned and capped (0.33.0)", () => {
+    const five = Array.from({ length: 5 }, (_, i) => ({
+      title: `T${i}`,
+      interest: "x",
+      why: "y",
+      url: `https://e.com/${i}`,
+    }))
+    const parsed = parseScout({
+      items: five,
+      refused: ["DXL", "DXL", "Cabela's", 7, "", "@everyone", "a", "b", "c", "d"],
+    })
+    expect(parsed?.refused).toHaveLength(MAX_REFUSED)
+    expect(parsed?.refused.slice(0, 2)).toEqual(["DXL", "Cabela's"])
+    expect(parsed?.refused).not.toContain("@everyone")
+    const dm = renderScout("Scout", parsed?.items ?? [], "", 0, ["DXL", "Cabela's"])
+    expect(dm).toContain("Could not open (refused automated reads): DXL, Cabela's.")
+    expect(renderScout("Scout", [], "", 0)).not.toContain("Could not open")
+    expect(parseScout({ items: [] })?.refused).toEqual([])
   })
 
   it("keeps only items with an http(s) URL, at most ten, cleaned; anything else is no answer", () => {

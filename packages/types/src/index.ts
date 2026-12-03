@@ -238,6 +238,7 @@ export {
   bggCategoryUrl,
   FIRECRAWL_TOOLS,
   WEB_ALLOWED_TOOLS,
+  webReachLines,
 } from "./research-web.js"
 export { RETRIED, type Retry, retryOutcome } from "./retry.js"
 export {
@@ -250,6 +251,7 @@ export {
   MAX_INTEREST_CHARS,
   MAX_INTERESTS,
   MAX_ITEMS,
+  MAX_REFUSED,
   MAX_SCOUT_NOTES,
   MAX_SHOWN,
   MIN_ITEMS,
