@@ -10,7 +10,7 @@ Rackbops/Tooling, `research/city-hall-task-tracker.md`, section 5 (plan rev17).
 | Module | What it holds |
 |---|---|
 | `model` | the records: users, tasks (config and type state), occurrences, events, task history, recipients, blocks, replies, series, findings, usage |
-| `ports` | `Store`, `Clock`, `Identity`, `Notifier`, `Executor`, `Fetch`, the Store's input shapes, and the errors a Notifier or Executor throws (`DeliveryFailedError`, `ExecutorUnavailableError`, `JobPendingError`) |
+| `ports` | `Store`, `Clock`, `Identity`, `Notifier`, `Executor`, `Fetch`, the Store's input shapes, and the errors a Notifier or Executor throws (`DeliveryFailedError`, `ExecutorRefusedError`, `ExecutorUnavailableError`, `JobPendingError`) |
 | `memory-store`, `store-contract` | the Store in memory: the reference semantics and the test fake; `STORE_CONTRACT`, those semantics as cases a host runs against its own Store |
 | `schedule`, `zoned` | `once`, `calendar`, `poll` and `period` schedules, `nextDue`, `periodDate`, zone-aware wall-clock arithmetic on Intl alone |
 | `scheduler`, `dedupe`, `tasks` | one upcoming occurrence per task through its dedupe key; cancel-and-replace on edit, keeping a snooze's run and a follow-up; `createTask` |
@@ -295,7 +295,11 @@ three new cases cover the changes.
   runner). The run is requeued; a Job already out is asked about under its key next time. **Any
   other error from a first submission is not retried by the core.** It becomes an uncharged
   `{ kind: "error" }` result for the type's `finish`. So throw `ExecutorUnavailableError` for a
-  transport failure that may pass.
+  transport failure that may pass. Throw `ExecutorRefusedError(refusal, message)` when the host
+  refuses to send the Job for a reason the owner should hear (today only `no_forget`: the queue
+  cannot forget a Job that must be forgotten). It is the same uncharged error result, with
+  `refusal` set, so a type can say why in its own fixed words (docket#110); the message stays in
+  the run's events and the result's `detail`.
 - A Store error while a pending run goes back to the queue leaves it `running`. The next sweep
   puts it back after `STALE_RUN_MS`, because its Job is on record. A crash between the result and
   the record re-asks the same key, which gives the same result with no second model call, and

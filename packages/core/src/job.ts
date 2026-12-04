@@ -60,10 +60,22 @@ export interface JobSuccess {
   durationMs: number
 }
 
+/**
+ * Why the host's executor refused to send a Job at all (`ExecutorRefusedError`), as a fixed code a
+ * type can turn into its own words (docket#110). `no_forget`: the queue cannot forget a Job that
+ * must be forgotten (a judged eBay watch's, whose listings are kept no longer than six hours).
+ */
+export type Refusal = "no_forget"
+
 export interface JobFailure {
   kind: FailureKind
   /** Operator-readable, secret-free. */
   detail: string
+  /**
+   * Set only by the dispatcher, when the host's executor refused the Job before it went out
+   * (`ExecutorRefusedError`); a runner never sends it.
+   */
+  refusal?: Refusal
   /** For `usage_limit`: when the window resets, if the CLI's message said. */
   resetsAt?: string
   /** The CLI's `api_error_status` when it reported one. */

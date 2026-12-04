@@ -210,6 +210,53 @@ describe("the judged eBay watch keeps item numbers only", () => {
     }
   })
 
+  it("says the queue cannot forget eBay jobs when the executor refused the Job, and keeps no detail (#110)", async () => {
+    const live = new Map([CAMPAIGN, BUNDLE].map((l) => [l.id, l]))
+    const { s } = source([CAMPAIGN, BUNDLE], live)
+    const type = wantjudgeType({ ebay: s })
+    const held = (await lookOnce(type)).outcome.state
+    const refused: JobResult = {
+      kind: "error",
+      detail: "the executor failed: city-hall does not forget Jobs; stderr: rate limited",
+      refusal: "no_forget",
+      durationMs: 0,
+    }
+    let state: unknown = held
+    let last = (await type.finish?.(ctx(FOLLOW_UP, state), refused)) as Outcome
+    expect(last.summary).toBe("judge error (try 1): the queue cannot forget eBay jobs yet")
+    for (let i = 0; i < 5 && last.followUp; i++) {
+      state = last.state
+      last = (await type.finish?.(ctx(FOLLOW_UP, state), refused)) as Outcome
+    }
+    expect(last.followUp).toBeUndefined()
+    const text = last.notify?.text ?? ""
+    expect(text).toContain("unchecked: the queue cannot forget eBay jobs yet.")
+    expect(text).not.toContain("the check failed")
+    for (const said of [text, last.summary ?? ""]) {
+      expect(said).not.toContain("city-hall does not forget")
+      expect(said).not.toContain("rate limited")
+      expect(said).not.toContain("executor")
+    }
+    expect(last.summary).toBe(
+      "judge error (try 2): the queue cannot forget eBay jobs yet; 2 sent unchecked",
+    )
+  })
+
+  it("still says the check failed for a plain error with no refusal (#110)", async () => {
+    const live = new Map([CAMPAIGN, BUNDLE].map((l) => [l.id, l]))
+    const { s } = source([CAMPAIGN, BUNDLE], live)
+    const type = wantjudgeType({ ebay: s })
+    let state: unknown = (await lookOnce(type)).outcome.state
+    const failed: JobResult = { kind: "error", detail: "boom", durationMs: 0 }
+    let last = (await type.finish?.(ctx(FOLLOW_UP, state), failed)) as Outcome
+    for (let i = 0; i < 5 && last.followUp; i++) {
+      state = last.state
+      last = (await type.finish?.(ctx(FOLLOW_UP, state), failed)) as Outcome
+    }
+    expect(last.notify?.text).toContain("unchecked: the check failed.")
+    expect(last.notify?.text).not.toContain("queue")
+  })
+
   it("keeps only the numbers while a retry waits, and sends what is still listed unchecked when judging fails for good", async () => {
     const live = new Map([CAMPAIGN, BUNDLE].map((l) => [l.id, l]))
     const { s } = source([CAMPAIGN, BUNDLE], live)

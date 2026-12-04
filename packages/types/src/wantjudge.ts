@@ -10,6 +10,7 @@ import {
   type JobSpec,
   type NoJob,
   type Outcome,
+  type Refusal,
   type ReplyContext,
   type RunContext,
   type TaskType,
@@ -502,11 +503,25 @@ export const SAID: Readonly<Partial<Record<FailureKind | "malformed", string>>> 
   error: "the check failed",
 }
 
+/**
+ * The DM's reason for a Job the host's executor refused to send (docket#110): fixed words, never
+ * the executor's or the runner's text.
+ */
+export const REFUSAL_SAID: Readonly<Record<Refusal, string>> = {
+  no_forget: "the queue cannot forget eBay jobs yet",
+}
+
+/** The reason a failed look's DM gives: the refusal's, when there is one, else the kind's. */
+export function failureReason(kind: FailureKind | "malformed", refusal?: Refusal): string {
+  return (refusal && REFUSAL_SAID[refusal]) || (SAID[kind] ?? "the check failed")
+}
+
 function judgeFailed(
   ctx: RunContext<WantConfig>,
   state: JudgeState,
   kind: FailureKind | "malformed",
   detail: string,
+  refusal?: Refusal,
 ): Outcome {
   const failures = state.failures + 1
   // An eBay watch keeps no eBay data (`keepsFindings`), and the runner's detail can quote a listing
@@ -515,12 +530,12 @@ function judgeFailed(
   const summary =
     keepsFindings(ctx.config) || kind === "malformed"
       ? clean(`judge ${kind} (try ${failures}): ${detail}`, 300, true)
-      : `judge ${kind} (try ${failures})`
+      : `judge ${kind} (try ${failures})${refusal ? `: ${REFUSAL_SAID[refusal]}` : ""}`
   const retry = retryOutcome(kind, failures, ctx.now)
   if (retry) {
     return { state: { ...state, failures, retryAt: retry.at }, followUp: retry.followUp, summary }
   }
-  const reason = SAID[kind] ?? "the check failed"
+  const reason = failureReason(kind, refusal)
   // As `judged`: a listing an edit put outside the limits, or excluded, is neither sent nor remembered.
   const within = state.pending.filter((l) => wanted(l, ctx.config))
   const kept = { ...state, pending: within }
@@ -671,7 +686,8 @@ async function finishHeld(
     held: state.held.filter((h) => !unwanted.has(h.id)),
   }
   let out: Outcome
-  if (result.kind !== "success") out = judgeFailed(ctx, view, result.kind, result.detail)
+  if (result.kind !== "success")
+    out = judgeFailed(ctx, view, result.kind, result.detail, result.refusal)
   else {
     const raw = parseVerdicts(result.structuredOutput, state.held.length)
     if (!raw) out = judgeFailed(ctx, view, "malformed", "no verdicts in the structured output")
@@ -875,7 +891,8 @@ export function wantjudgeType(
       const state = judgeState(ctx.state)
       if (state.held.length > 0) return finishHeld(ctx, state, result, sources.ebay)
       if (state.pending.length === 0) return { summary: "nothing was waiting to be checked" }
-      if (result.kind !== "success") return judgeFailed(ctx, state, result.kind, result.detail)
+      if (result.kind !== "success")
+        return judgeFailed(ctx, state, result.kind, result.detail, result.refusal)
       const verdicts = parseVerdicts(result.structuredOutput, state.pending.length)
       if (!verdicts)
         return judgeFailed(ctx, state, "malformed", "no verdicts in the structured output")

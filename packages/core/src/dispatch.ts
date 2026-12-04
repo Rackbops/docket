@@ -20,7 +20,7 @@ import {
   freshRoundForPause,
   settleStaleClaims,
 } from "./delivery.js"
-import type { JobResult, JobSpec } from "./job.js"
+import type { JobResult, JobSpec, Refusal } from "./job.js"
 import {
   DISPATCHER,
   GAVE_UP_EVENT,
@@ -46,6 +46,7 @@ import type {
 import {
   type Clock,
   type Executor,
+  ExecutorRefusedError,
   ExecutorUnavailableError,
   type Fetch,
   JobPendingError,
@@ -1034,7 +1035,10 @@ export class Lanes {
         } catch (err) {
           if (err instanceof JobPendingError || err instanceof ExecutorUnavailableError) throw err
           await this.event(occurrence, "error", `the executor failed: ${message(err)}`)
-          result = failure(`the executor failed: ${message(err)}`)
+          result = failure(
+            `the executor failed: ${message(err)}`,
+            err instanceof ExecutorRefusedError ? err.refusal : undefined,
+          )
           charged = false
         }
       }
@@ -1148,6 +1152,6 @@ function message(err: unknown): string {
 }
 
 /** An `error` result the dispatcher hands `finish` when no Job answered. */
-function failure(detail: string): JobResult {
-  return { kind: "error", detail, durationMs: 0 }
+function failure(detail: string, refusal?: Refusal): JobResult {
+  return { kind: "error", detail, ...(refusal ? { refusal } : {}), durationMs: 0 }
 }
