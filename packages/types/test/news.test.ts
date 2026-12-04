@@ -126,6 +126,7 @@ describe("the news watch's Jobs and answers", () => {
     expect(job.prompt).toContain('`proxy: "basic"`')
     expect(job.prompt).toContain("Never guess a page's address")
     expect(job.prompt).toContain("refuses both is one you could not open: skip its item")
+    expect(job.prompt).toContain("is the wrong address, not a refusal")
     expect(job.maxTurns).toBe(NEWS_MAX_TURNS)
     expect(
       newsJob({ ...CONFIG, shows: true }, state, new Date("2026-10-30T12:00:00.000Z")).prompt,
@@ -153,6 +154,7 @@ describe("the news watch's Jobs and answers", () => {
     expect(job.prompt).toContain("refuses both did not open: do not keep it")
     expect(job.prompt).toContain("never search for a replacement page")
     expect(job.prompt).not.toContain("Never guess a page's address")
+    expect(job.prompt).not.toContain("is the wrong address, not a refusal")
     expect(job.maxTurns).toBe(NEWS_REVIEW_MAX_TURNS)
   })
 

@@ -51,6 +51,13 @@ describe("the scout's Job and answer", () => {
     expect(job.prompt).toContain("Never guess a page's address")
     expect(job.prompt).toContain("did not open")
     expect(job.prompt).toContain("list it by name in refused")
+    // 0.34.0: a not-found or empty page is a wrong address to search past, never a refusal.
+    expect(job.prompt).toContain("is the wrong address, not a refusal")
+    expect(job.prompt).toContain("Try up to three addresses on a site")
+    expect(job.prompt).toContain("Only a 403, a block, a CAPTCHA or a challenge page is a refusal.")
+    expect(job.prompt).toContain(
+      "never list a site because a page was not found or showed no products",
+    )
     expect(SCOUT_SCHEMA.properties.refused.maxItems).toBe(MAX_REFUSED)
     for (const line of webReachLines("X")) expect(job.prompt).toContain(line.replace(" X", ""))
   })
