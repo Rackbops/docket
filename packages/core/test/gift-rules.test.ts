@@ -655,14 +655,14 @@ describe("occasions side by side (#92)", () => {
       const roster = await ledger.list("occasionRecipient", A, { includeArchived: true })
       return roster.map((r) => {
         const c = giftCoverage(r, buckets)
-        return [r.occasionId, r.recipientId, c.status, c.gifts]
+        return [r.occasionId, r.recipientId, c.status, c.gifts, r.archived]
       })
     }
     const before = await status()
     expect(before).toEqual([
-      [xmas.id, ann.id, "awaiting", 1],
-      [bday.id, ann.id, "planned", 1],
-      [anniv.id, couple.id, "awaiting", 1],
+      [xmas.id, ann.id, "awaiting", 1, false],
+      [bday.id, ann.id, "planned", 1, false],
+      [anniv.id, couple.id, "awaiting", 1, false],
     ])
     const spend = giftSpend(
       await ledger.list("purchase", A),
