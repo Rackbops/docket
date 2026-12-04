@@ -83,7 +83,18 @@ export function webReachLines(failed: string, find = true): string[] {
       "searching (web search, or `firecrawl_search`, which you may use as you would web search, " +
       "such as `site:example.com sale`), or from the links on a page that did open. A page " +
       "that lands somewhere other than what you asked for (the site's home page, a not-found " +
-      `or sign-in page) did not open. ${failed}`,
+      "or sign-in page) did not open.",
+    // 0.34.0: the scout of 2026-12-04 read DXL's not-found page and Cabela's promo page through
+    // Firecrawl, called DXL refused and Cabela's empty, and stopped; the shops' own category pages
+    // (found by one `site:` search) listed products and prices through the same plain fetch.
+    "A not-found page, or a page that opens without the items you need (a promo or landing " +
+      "page whose listings did not show), is the wrong address, not a refusal: search the site " +
+      "for the right page (`firecrawl_search` or web search, such as `site:example.com big and " +
+      "tall shirts` or `site:example.com sale`) and open that one. Try at most two more " +
+      "addresses that a search found on a site, then move on. A category or sale listing page " +
+      "that a search found usually shows each product with its price; prefer it to a home or " +
+      "promo page. Only a 403, a block, a CAPTCHA, a challenge page or a sign-in wall is a " +
+      `refusal. ${failed}`,
   ]
 }
 
