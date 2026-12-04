@@ -4,6 +4,7 @@ import {
   createTask,
   DEFAULT_BUDGET,
   type Executor,
+  ExecutorRefusedError,
   ExecutorUnavailableError,
   GAVE_UP_EVENT,
   JobPendingError,
@@ -29,7 +30,7 @@ const asker: TaskType<unknown> = {
   finish: async (_ctx, result) => ({
     notify: { text: result.kind === "success" ? result.result : `failed: ${result.detail}` },
     findings: result.kind === "success" ? [{ text: "found it" }] : [],
-    summary: result.kind,
+    summary: result.kind !== "success" && result.refusal ? `error ${result.refusal}` : result.kind,
   }),
   onReply: async (ctx) => (ctx.reply.kind === "done" ? { complete: true } : {}),
 }
@@ -288,6 +289,19 @@ describe("an execute-lane type always gets to finish", () => {
     ])
     expect(await store.listUsage()).toEqual([])
     expect((await store.listOccurrences({ taskId: task.id }))[0]?.summary).toBe("error")
+  })
+
+  it("when the Executor refuses the Job: the error result carries the refusal's code, uncharged (#110)", async () => {
+    const { executor, state } = cityHall()
+    state.throws = new ExecutorRefusedError("no_forget", "city-hall does not forget Jobs")
+    const { store, notifier, lanes, ask } = await setup(executor, { once: true })
+    const task = await ask()
+    expect(await lanes.tickExecute()).toEqual({ ran: 1, failed: 0, skipped: 0 })
+    expect(notifier.sent.map((s) => s.message.text)).toEqual([
+      "failed: the executor failed: city-hall does not forget Jobs",
+    ])
+    expect(await store.listUsage()).toEqual([])
+    expect((await store.listOccurrences({ taskId: task.id }))[0]?.summary).toBe("error no_forget")
   })
 
   it("when prepare throws: an uncharged error result, and no Job", async () => {

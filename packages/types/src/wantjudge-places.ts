@@ -7,6 +7,7 @@ import {
   type JobSpec,
   type NoJob,
   type Outcome,
+  type Refusal,
   type RunContext,
 } from "@rackbops/docket-core"
 import { retryOutcome } from "./retry.js"
@@ -26,6 +27,7 @@ import {
   closedSource,
   FIT_SAID,
   type Fit,
+  failureReason,
   type HeldItem,
   type JudgeItem,
   type JudgeState,
@@ -34,11 +36,11 @@ import {
   judgeState,
   type PlacedListing,
   parseVerdicts,
+  REFUSAL_SAID,
   RETRY_GRACE_MS,
   readHeld,
   renderJudged,
   renderUnchecked,
-  SAID,
 } from "./wantjudge.js"
 import {
   clip,
@@ -492,6 +494,7 @@ function failed(
   forget: { dropped: Set<string>; down: boolean },
   kind: Parameters<typeof retryOutcome>[0],
   detail: string,
+  refusal?: Refusal,
 ): Outcome {
   const failures = state.failures + 1
   // The runner's detail can quote a listing; with an eBay place it is left out (no eBay data kept).
@@ -501,7 +504,7 @@ function failed(
   const summary =
     keepsAll || kind === "malformed"
       ? clean(`judge ${kind} (try ${failures}): ${detail}`, 300, true)
-      : `judge ${kind} (try ${failures})`
+      : `judge ${kind} (try ${failures})${refusal && Object.hasOwn(REFUSAL_SAID, refusal) ? `: ${REFUSAL_SAID[refusal]}` : ""}`
   const retry = retryOutcome(kind, failures, ctx.now)
   if (retry)
     return {
@@ -512,7 +515,7 @@ function failed(
   const within = entries.filter((e) => wanted(e.l, e.config))
   const unwanted = new Set(entries.filter((e) => !wanted(e.l, e.config)).map((e) => e.l.id))
   const byId = new Map(within.map((e) => [e.l.id, e.config]))
-  const reason = SAID[kind] ?? "the check failed"
+  const reason = failureReason(kind, refusal)
   const kept = within.filter((e) => keepsFindings(e.config))
   const d = forget.down ? heldDown(ctx, state) : { ...heldUp(ctx, state), warning: undefined }
   const text = withWarning(
@@ -563,7 +566,7 @@ export async function finishPlaces(
   const { entries, dropped, down } = await entriesOf(ctx, state, sources.ebay)
   const forget = { dropped, down }
   if (result.kind !== "success")
-    return failed(ctx, state, entries, forget, result.kind, result.detail)
+    return failed(ctx, state, entries, forget, result.kind, result.detail, result.refusal)
   const count = state.pending.length + state.held.length
   const verdicts = parseVerdicts(result.structuredOutput, count)
   if (!verdicts)

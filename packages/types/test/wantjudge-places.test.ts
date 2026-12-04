@@ -281,6 +281,33 @@ describe("a judged watch of several places", () => {
     expect(out?.findings?.map((f) => f.source)).toEqual(["https://shop.example/p/a"])
   })
 
+  it("says the queue cannot forget eBay jobs when the executor refused the Job, and keeps no detail (#110)", async () => {
+    const page = stub("page", () => [copy("a", 30)])
+    const e = ebay([ebayItem(1, 20)])
+    const type = wantjudgeType({ page, ebay: e.s })
+    const config = { also: [EBAY] }
+    let state = outcomeOf(await type.prepare?.(ctx(config, null))).state
+    const refused: JobResult = {
+      kind: "error",
+      detail: "the executor failed: city-hall does not forget Jobs; stderr: rate limited",
+      refusal: "no_forget",
+      durationMs: 0,
+    }
+    let out: Outcome | undefined
+    for (let i = 0; i < 5 && !out?.notify; i++) {
+      out = await type.finish?.(ctx(config, state, FOLLOW_UP), refused)
+      expect(out?.summary).toMatch(/^judge error \(try \d\): the queue cannot forget eBay jobs yet/)
+      state = out?.state
+    }
+    const text = out?.notify?.text ?? ""
+    expect(text).toContain("2 new listings, unchecked: the queue cannot forget eBay jobs yet.")
+    for (const said of [text, out?.summary ?? ""]) {
+      expect(said).not.toContain("rate limited")
+      expect(said).not.toContain("city-hall does not forget")
+      expect(said).not.toContain("the check failed")
+    }
+  })
+
   it("asks the model nothing when every place is closed, and opens no page", async () => {
     const shopify = stub("shopify", () => [copy("s", 40, "https://store.example/products/s")])
     const e = ebay([ebayItem(1, 20)])

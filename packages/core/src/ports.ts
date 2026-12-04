@@ -1,5 +1,5 @@
 import type { Capability } from "./capabilities.js"
-import type { JobResult, JobSpec } from "./job.js"
+import type { JobResult, JobSpec, Refusal } from "./job.js"
 import type { Lane } from "./lanes.js"
 import type {
   ConsentState,
@@ -148,6 +148,21 @@ export class JobPendingError extends Error {
  */
 export class ExecutorUnavailableError extends Error {
   override name = "ExecutorUnavailableError"
+}
+
+/**
+ * Thrown by an Executor that refuses or abandons a Job for a reason the owner should be told in the
+ * type's own words: like any other error on a first submission it is an `error` result for
+ * `finish`, uncharged, but that result carries `refusal` (docket#110). The message stays the
+ * operator's; only the code reaches a type.
+ */
+export class ExecutorRefusedError extends Error {
+  override name = "ExecutorRefusedError"
+  readonly refusal: Refusal
+  constructor(refusal: Refusal, message: string) {
+    super(message)
+    this.refusal = refusal
+  }
 }
 
 /** What a guarded `deleteOccurrence` checks: the last of the run's events the caller read. */
