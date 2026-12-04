@@ -594,3 +594,89 @@ describe("spend", () => {
     expect(splitMinor(-5, [1, 1])).toEqual([-2, -3])
   })
 })
+
+describe("occasions side by side (#92)", () => {
+  it("Christmas, a birthday and a couple's anniversary coexist: one person, separate plans, history kept", async () => {
+    const ledger = new GiftLedger(new MemoryGiftStore())
+    const ann = await ledger.create("recipient", meta, person("Ann"))
+    const bob = await ledger.create("recipient", meta, person("Bob"))
+    const couple = await ledger.create("recipient", meta, {
+      ...person("Ann & Bob"),
+      kind: "household",
+      memberIds: [ann.id, bob.id],
+    })
+    const occasion = (kind: "christmas" | "birthday" | "anniversary", title: string) =>
+      ledger.create("occasion", meta, {
+        kind,
+        title,
+        date: null,
+        timeZone: null,
+        year: 2026,
+        currency: "USD",
+        budgetMinor: null,
+        groupIds: [],
+        includeIds: [],
+        excludeIds: [],
+      })
+    const xmas = await occasion("christmas", "Christmas 2026")
+    const bday = await occasion("birthday", "Ann's birthday 2026")
+    const anniv = await occasion("anniversary", "Ann & Bob's anniversary 2026")
+    const row = (occasionId: string, recipientId: string) =>
+      ledger.create("occasionRecipient", meta, {
+        occasionId,
+        recipientId,
+        target: null,
+        budgetMinor: null,
+        decision: "planning",
+        skipReason: null,
+      })
+    await row(xmas.id, ann.id)
+    await row(bday.id, ann.id)
+    await row(anniv.id, couple.id)
+
+    // Christmas: bought. Birthday: only an idea. Anniversary: one gift shared by the couple.
+    const scarf = await ledger.create("item", meta, item("Scarf", 3000))
+    const book = await ledger.create("item", meta, item("Book", 1500))
+    const dinner = await ledger.create("item", meta, item("Dinner out", 12000))
+    const bought = await ledger.create("purchase", meta, purchase(scarf.id, 1, 3000))
+    const meal = await ledger.create("purchase", meta, purchase(dinner.id, 1, 12000))
+    await ledger.create("allocation", meta, allocation(scarf.id, xmas.id, [ann.id], bought.id))
+    await ledger.create("allocation", meta, allocation(book.id, bday.id, [ann.id], null))
+    await ledger.create(
+      "allocation",
+      meta,
+      allocation(dinner.id, anniv.id, [couple.id], meal.id, true),
+    )
+
+    const status = async () => {
+      const allocations = await ledger.list("allocation", A, { includeArchived: true })
+      const purchases = await ledger.list("purchase", A, { includeArchived: true })
+      const buckets = giftBuckets(allocations, purchases)
+      const roster = await ledger.list("occasionRecipient", A, { includeArchived: true })
+      return roster.map((r) => {
+        const c = giftCoverage(r, buckets)
+        return [r.occasionId, r.recipientId, c.status, c.gifts]
+      })
+    }
+    const before = await status()
+    expect(before).toEqual([
+      [xmas.id, ann.id, "awaiting", 1],
+      [bday.id, ann.id, "planned", 1],
+      [anniv.id, couple.id, "awaiting", 1],
+    ])
+    const spend = giftSpend(
+      await ledger.list("purchase", A),
+      await ledger.list("allocation", A),
+      [],
+    )
+    expect(spend[0]?.spentMinor).toBe(15000)
+
+    // Christmas is over and archived: its plan and history stay, and the other two are untouched.
+    await ledger.update("occasion", xmas.id, meta, 1, { archived: true })
+    expect(await status()).toEqual(before)
+    expect((await ledger.get("occasion", A, xmas.id))?.archived).toBe(true)
+    const events = await ledger.history(A, { entityId: xmas.id })
+    expect(events.length).toBe(2)
+    expect((await ledger.list("occasion", A)).map((o) => o.id)).toEqual([bday.id, anniv.id])
+  })
+})
