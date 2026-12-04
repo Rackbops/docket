@@ -72,8 +72,9 @@ export interface JobFailure {
   /** Operator-readable, secret-free. */
   detail: string
   /**
-   * Set only by the dispatcher, when the host's executor refused the Job before it went out
-   * (`ExecutorRefusedError`); a runner never sends it.
+   * Set only by the dispatcher, when the host's executor refused or abandoned a first submission
+   * (`ExecutorRefusedError`), perhaps after the queue made the Job; a runner never sends it. A Job
+   * already out that is asked about again never carries it (`collect` treats any error as pending).
    */
   refusal?: Refusal
   /** For `usage_limit`: when the window resets, if the CLI's message said. */

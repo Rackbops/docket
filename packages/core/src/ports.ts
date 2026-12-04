@@ -151,7 +151,7 @@ export class ExecutorUnavailableError extends Error {
 }
 
 /**
- * Thrown by an Executor that refuses to send a Job for a reason the owner should be told in the
+ * Thrown by an Executor that refuses or abandons a Job for a reason the owner should be told in the
  * type's own words: like any other error on a first submission it is an `error` result for
  * `finish`, uncharged, but that result carries `refusal` (docket#110). The message stays the
  * operator's; only the code reaches a type.

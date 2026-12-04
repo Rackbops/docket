@@ -504,7 +504,7 @@ function failed(
   const summary =
     keepsAll || kind === "malformed"
       ? clean(`judge ${kind} (try ${failures}): ${detail}`, 300, true)
-      : `judge ${kind} (try ${failures})${refusal ? `: ${REFUSAL_SAID[refusal]}` : ""}`
+      : `judge ${kind} (try ${failures})${refusal && Object.hasOwn(REFUSAL_SAID, refusal) ? `: ${REFUSAL_SAID[refusal]}` : ""}`
   const retry = retryOutcome(kind, failures, ctx.now)
   if (retry)
     return {

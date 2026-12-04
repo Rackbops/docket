@@ -295,8 +295,9 @@ three new cases cover the changes.
   runner). The run is requeued; a Job already out is asked about under its key next time. **Any
   other error from a first submission is not retried by the core.** It becomes an uncharged
   `{ kind: "error" }` result for the type's `finish`. So throw `ExecutorUnavailableError` for a
-  transport failure that may pass. Throw `ExecutorRefusedError(refusal, message)` when the host
-  refuses to send the Job for a reason the owner should hear (today only `no_forget`: the queue
+  transport failure that may pass. Throw `ExecutorRefusedError(refusal, message)` on a first
+  submission the host refuses or abandons (perhaps after the queue made the Job) for a reason the
+  owner should hear (today only `no_forget`: the queue
   cannot forget a Job that must be forgotten). It is the same uncharged error result, with
   `refusal` set, so a type can say why in its own fixed words (docket#110); the message stays in
   the run's events and the result's `detail`.

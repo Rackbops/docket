@@ -513,7 +513,8 @@ export const REFUSAL_SAID: Readonly<Record<Refusal, string>> = {
 
 /** The reason a failed look's DM gives: the refusal's, when there is one, else the kind's. */
 export function failureReason(kind: FailureKind | "malformed", refusal?: Refusal): string {
-  return (refusal && REFUSAL_SAID[refusal]) || (SAID[kind] ?? "the check failed")
+  if (refusal && Object.hasOwn(REFUSAL_SAID, refusal)) return REFUSAL_SAID[refusal]
+  return SAID[kind] ?? "the check failed"
 }
 
 function judgeFailed(
@@ -530,7 +531,7 @@ function judgeFailed(
   const summary =
     keepsFindings(ctx.config) || kind === "malformed"
       ? clean(`judge ${kind} (try ${failures}): ${detail}`, 300, true)
-      : `judge ${kind} (try ${failures})${refusal ? `: ${REFUSAL_SAID[refusal]}` : ""}`
+      : `judge ${kind} (try ${failures})${refusal && Object.hasOwn(REFUSAL_SAID, refusal) ? `: ${REFUSAL_SAID[refusal]}` : ""}`
   const retry = retryOutcome(kind, failures, ctx.now)
   if (retry) {
     return { state: { ...state, failures, retryAt: retry.at }, followUp: retry.followUp, summary }
