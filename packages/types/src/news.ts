@@ -13,7 +13,7 @@ import {
   type RunContext,
 } from "@rackbops/docket-core"
 import { MISSES_BEFORE_TELLING } from "./price.js"
-import { fitMessage, safeUrl } from "./research-answer.js"
+import { fitLongMessage, safeUrl } from "./research-answer.js"
 import { BARRED_SITES, WEB_DISALLOWED_TOOLS } from "./research-sources.js"
 import { WEB_ALLOWED_TOOLS, webReachLines } from "./research-web.js"
 import { retryOutcome } from "./retry.js"
@@ -187,13 +187,18 @@ export const NEWS_REVIEW_MAX_BUDGET_USD = 0.75
 export const NEWS_REVIEW_TIMEOUT_MS = 300_000
 
 const TITLE_CHARS = 150
-const SUMMARY_CHARS = 300
+/**
+ * 0.35.0: was 300, and a summary was cut mid-sentence in the DM (Rod, 2026-12-06). The prompt asks
+ * for half (`SUMMARY_ASK`), so the cap is a belt; the DM is sent whole (`fitLongMessage`).
+ */
+export const SUMMARY_CHARS = 900
+export const SUMMARY_ASK = 450
 const DATE_CHARS = 40
 const SHOW_CHARS = 100
 const WHY_CHARS = 200
 const DETAIL_CHARS = 100
-const FLAG_CHARS = 200
-const UPDATE_CHARS = 300
+const FLAG_CHARS = 400
+const UPDATE_CHARS = 600
 const LINK = /https?:|www\./i
 
 const SHOW_SCHEMA = {
@@ -217,7 +222,7 @@ export const NEWS_SCHEMA = {
         properties: {
           title: { type: "string" },
           kind: { type: "string" },
-          summary: { type: "string" },
+          summary: { type: "string", description: `At most ${SUMMARY_ASK} characters.` },
           url: { type: "string" },
           date: { type: "string", description: "When it was published or announced." },
           show: SHOW_SCHEMA,
@@ -551,7 +556,8 @@ export function newsJob(config: NewsConfig, state: NewsState, now: Date): JobSpe
       : []),
     "",
     "Use web search, and open each item's page to confirm it. For each item give its page, the " +
-      "kind it is (one of what counts), what the page says in a sentence or two, and the date it " +
+      "kind it is (one of what counts), what the page says in a sentence or two (at most " +
+      `${SUMMARY_ASK} characters), and the date it ` +
       "was published or announced. When its page says so, also give when it comes out (if that is " +
       "not the same date), its price, and whether and where it can be had; and when the owner's " +
       "notes ask you to point something out about it, say what in `flag`." +
@@ -653,7 +659,7 @@ export function parseNewsReview(value: unknown, count: number): Map<number, stri
   return kept
 }
 
-/** The DM a reviewed batch goes out as, at most `MAX_MESSAGE_CHARS`; the title is the owner's own. */
+/** The DM a reviewed batch goes out as, whole (`fitLongMessage`; the host splits it); the title is the owner's own. */
 export function renderNews(title: string, items: readonly NewsItem[]): string {
   const updates = items.filter((item) => item.update).length
   const fresh = items.length - updates
@@ -691,7 +697,7 @@ export function renderNews(title: string, items: readonly NewsItem[]): string {
     // In <...>, so Discord shows the link without an embed.
     lines.push(`   <${item.url}>`)
   }
-  return fitMessage(lines)
+  return fitLongMessage(lines)
 }
 
 const SAID: Readonly<Partial<Record<FailureKind | "malformed", string>>> = {
