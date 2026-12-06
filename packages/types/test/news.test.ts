@@ -24,6 +24,8 @@ import {
   WEB_ALLOWED_TOOLS,
   WEB_DISALLOWED_TOOLS,
 } from "../src/index.js"
+import { SUMMARY_ASK, SUMMARY_CHARS } from "../src/news.js"
+import { MAX_LONG_DM_CHARS, MAX_MESSAGE_CHARS } from "../src/research-answer.js"
 
 /**
  * The news watch (plan item 153, docket#78): its Jobs, what it makes of the answers, and runs
@@ -264,6 +266,35 @@ describe("the news watch's Jobs and answers", () => {
     expect(text).toContain("Show: 2027-02-01, Massey Hall, Toronto")
     expect(text).toContain(`<${CONCERT.url}>`)
   })
+  it("sends a long answer whole, past one Discord message, and tells the model the limit (0.35.0)", () => {
+    // Rod, 2026-12-06: "docket is truncating, why?" -- each summary was cut at 300 characters.
+    const summary = (i: number) =>
+      `Item ${i}: ${"The label sets out the whole plan for the release. ".repeat(8)}End ${i}.`
+    expect(summary(0).length).toBeGreaterThan(300)
+    expect(summary(0).length).toBeLessThanOrEqual(SUMMARY_ASK)
+    const items = parseNews(
+      {
+        items: Array.from({ length: 10 }, (_, i) => ({
+          ...REISSUE,
+          title: `Reissue ${i}`,
+          url: `https://label.example/news/${i}`,
+          summary: summary(i),
+        })),
+      },
+      false,
+    )
+    const text = renderNews("PB news", items ?? [])
+    expect(text.length).toBeGreaterThan(MAX_MESSAGE_CHARS)
+    expect(text.length).toBeLessThanOrEqual(MAX_LONG_DM_CHARS)
+    for (let i = 0; i < 10; i++) expect(text).toContain(summary(i))
+    for (const line of text.split("\n")) expect(line.length).toBeLessThan(MAX_MESSAGE_CHARS)
+    const long = parseNews({ items: [{ ...REISSUE, summary: "s".repeat(2000) }] }, false)
+    expect(long?.[0]?.summary.length).toBe(SUMMARY_CHARS)
+    expect(newsJob(CONFIG, newsState(null), new Date("2026-10-30T12:00:00.000Z")).prompt).toContain(
+      `at most ${SUMMARY_ASK} characters`,
+    )
+  })
+
   it("gives the owner's notes to both runs, and asks for release date, price, availability and a flag", () => {
     const notes =
       "A gift for Anne: skip plain copies of Alien Shores; flag anything near December 12."
@@ -316,7 +347,7 @@ describe("the news watch's Jobs and answers", () => {
     expect(items?.[1]).not.toHaveProperty("released")
     expect(items?.[1]).not.toHaveProperty("price")
     expect(items?.[1]).not.toHaveProperty("availability")
-    expect(items?.[1]?.flag?.length).toBeLessThanOrEqual(200)
+    expect(items?.[1]?.flag?.length).toBeLessThanOrEqual(400)
     // They survive the stored state.
     const state = newsState({ phase: "review", pending: items, seen: [], recent: [] })
     expect(state.pending[0]?.price).toBe("34.99 CAD")

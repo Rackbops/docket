@@ -14,6 +14,8 @@ import {
   WEB_DISALLOWED_TOOLS,
   webReachLines,
 } from "../src/index.js"
+import { MAX_LONG_DM_CHARS, MAX_MESSAGE_CHARS } from "../src/research-answer.js"
+import { ITEM_WHY_ASK, ITEM_WHY_CHARS, SHORTFALL_ASK, SHORTFALL_CHARS } from "../src/scout.js"
 
 /**
  * The interest scout (category 1): its Job and what it makes of the model's answer. The host's
@@ -82,6 +84,43 @@ describe("the scout's Job and answer", () => {
     expect(dm).toContain("Could not open (refused automated reads): DXL, Cabela's.")
     expect(renderScout("Scout", [], "", 0)).not.toContain("Could not open")
     expect(parseScout({ items: [] })?.refused).toEqual([])
+  })
+
+  it("sends a long answer whole, past one Discord message, and tells the model the limits (0.35.0)", () => {
+    // Rod, 2026-12-06: "docket is truncating, why?" -- each why was cut at 300 characters.
+    const why = (i: number) =>
+      `Item ${i} fits because ${"it is a long and careful reason. ".repeat(12)}End ${i}.`
+    const ten = Array.from({ length: 10 }, (_, i) => ({
+      title: `T${i}`,
+      interest: "shirts",
+      why: why(i),
+      url: `https://e.com/${i}`,
+    }))
+    expect(why(0).length).toBeGreaterThan(400)
+    expect(why(0).length).toBeLessThanOrEqual(ITEM_WHY_ASK)
+    const shortfall = `${"Few shops had any in stock this week. ".repeat(11)}Done.`
+    const parsed = parseScout({ items: ten, shortfall })
+    const dm = renderScout("Scout", parsed?.items ?? [], parsed?.shortfall ?? "", 0)
+    expect(dm.length).toBeGreaterThan(MAX_MESSAGE_CHARS)
+    expect(dm.length).toBeLessThanOrEqual(MAX_LONG_DM_CHARS)
+    for (let i = 0; i < 10; i++) expect(dm).toContain(why(i))
+    expect(dm).not.toContain("...")
+    for (const line of dm.split("\n")) expect(line.length).toBeLessThan(MAX_MESSAGE_CHARS)
+    // A why past its cap is still cut, at the cap.
+    const long = parseScout({
+      items: [{ ...ten[0], why: "w".repeat(2000) }],
+      shortfall: "s".repeat(2000),
+    })
+    expect(long?.items[0]?.why.length).toBe(ITEM_WHY_CHARS)
+    expect(long?.shortfall.length).toBe(SHORTFALL_CHARS)
+    // The model is told half the cap, so a complete answer fits.
+    const prompt = scoutJob(
+      { interests: ["shirts"], lens: "big and tall" },
+      scoutState(null),
+    ).prompt
+    expect(prompt).toContain(`at most ${ITEM_WHY_ASK} characters`)
+    expect(prompt).toContain(`under ${SHORTFALL_ASK} characters`)
+    expect(JSON.stringify(SCOUT_SCHEMA)).toContain(`At most ${ITEM_WHY_ASK} characters.`)
   })
 
   it("keeps only items with an http(s) URL, at most ten, cleaned; anything else is no answer", () => {

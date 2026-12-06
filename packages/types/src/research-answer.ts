@@ -464,6 +464,19 @@ function fit(lines: string[], max: number): string {
   return text.length > max ? `${text.slice(0, max - 3)}...` : text
 }
 
+/**
+ * A DM the host may send as several messages (docket#152): the tracker's Notifier splits a text
+ * past one Discord message between lines. Scouts and news watches use it since 0.35.0, so a long
+ * answer is sent whole rather than cut (Rod, 2026-12-06: "docket is truncating, why?"). Every line
+ * a caller writes stays under `MAX_MESSAGE_CHARS`, so a split between lines always fits.
+ */
+export const MAX_LONG_DM_CHARS = 24_000
+
+/** Lines as a DM of at most `MAX_LONG_DM_CHARS`, for the host to split between lines. */
+export function fitLongMessage(lines: string[]): string {
+  return fit(lines, MAX_LONG_DM_CHARS)
+}
+
 /** Lines as one DM of at most `MAX_MESSAGE_CHARS`, whole lines dropped from the end. */
 export function fitMessage(lines: string[]): string {
   return fit(lines, MAX_MESSAGE_CHARS)
