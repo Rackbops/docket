@@ -9,6 +9,7 @@ import {
   MAX_SENT,
   NEWS_MAX_TURNS,
   NEWS_REVIEW_MAX_TURNS,
+  NEWS_SCHEMA,
   type NewsConfig,
   type NewsState,
   news,
@@ -287,9 +288,11 @@ describe("the news watch's Jobs and answers", () => {
     expect(text.length).toBeGreaterThan(MAX_MESSAGE_CHARS)
     expect(text.length).toBeLessThanOrEqual(MAX_LONG_DM_CHARS)
     for (let i = 0; i < 10; i++) expect(text).toContain(summary(i))
+    expect(text).not.toContain("...")
     for (const line of text.split("\n")) expect(line.length).toBeLessThan(MAX_MESSAGE_CHARS)
     const long = parseNews({ items: [{ ...REISSUE, summary: "s".repeat(2000) }] }, false)
     expect(long?.[0]?.summary.length).toBe(SUMMARY_CHARS)
+    expect(JSON.stringify(NEWS_SCHEMA)).toContain(`At most ${SUMMARY_ASK} characters.`)
     expect(newsJob(CONFIG, newsState(null), new Date("2026-10-30T12:00:00.000Z")).prompt).toContain(
       `at most ${SUMMARY_ASK} characters`,
     )

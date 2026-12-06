@@ -106,6 +106,12 @@ describe("the scout's Job and answer", () => {
     for (let i = 0; i < 10; i++) expect(dm).toContain(why(i))
     expect(dm).not.toContain("...")
     for (const line of dm.split("\n")) expect(line.length).toBeLessThan(MAX_MESSAGE_CHARS)
+    // A shortfall shows only with fewer than five finds; it too is sent whole.
+    const three = parseScout({ items: ten.slice(0, 3), shortfall })
+    const short = renderScout("Scout", three?.items ?? [], three?.shortfall ?? "", 0)
+    expect(shortfall.length).toBeGreaterThan(300)
+    expect(short).toContain(shortfall)
+    expect(short).not.toContain("...")
     // A why past its cap is still cut, at the cap.
     const long = parseScout({
       items: [{ ...ten[0], why: "w".repeat(2000) }],
@@ -121,6 +127,7 @@ describe("the scout's Job and answer", () => {
     expect(prompt).toContain(`at most ${ITEM_WHY_ASK} characters`)
     expect(prompt).toContain(`under ${SHORTFALL_ASK} characters`)
     expect(JSON.stringify(SCOUT_SCHEMA)).toContain(`At most ${ITEM_WHY_ASK} characters.`)
+    expect(JSON.stringify(SCOUT_SCHEMA)).toContain(`at most ${SHORTFALL_ASK} characters.`)
   })
 
   it("keeps only items with an http(s) URL, at most ten, cleaned; anything else is no answer", () => {
